@@ -19,6 +19,7 @@ export type Database = {
           created_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           user_id: string
@@ -35,6 +36,7 @@ export type Database = {
           event_id: string
           guest_id: string
         }
+        ComputedFields: never
         Insert: {
           checked_in_at?: string
           event_id: string
@@ -82,6 +84,7 @@ export type Database = {
           venue: string
           visible: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           ends_at?: string | null
@@ -117,6 +120,7 @@ export type Database = {
           sort: number
           width: number | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           height?: number | null
@@ -145,6 +149,7 @@ export type Database = {
           method: Database["public"]["Enums"]["gift_method"]
           received: boolean
         }
+        ComputedFields: never
         Insert: {
           amount_fcfa?: number | null
           created_at?: string
@@ -180,12 +185,38 @@ export type Database = {
           },
         ]
       }
+      gift_categories: {
+        Row: {
+          created_at: string
+          id: string
+          name_en: string
+          name_fr: string
+          sort: number
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          id?: string
+          name_en: string
+          name_fr?: string
+          sort?: number
+        }
+        Update: {
+          created_at?: string
+          id?: string
+          name_en?: string
+          name_fr?: string
+          sort?: number
+        }
+        Relationships: []
+      }
       gift_reservations: {
         Row: {
           created_at: string
           gift_id: string
           guest_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           gift_id: string
@@ -241,6 +272,7 @@ export type Database = {
           token: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           deleted_at?: string | null
@@ -285,8 +317,7 @@ export type Database = {
       }
       registry_gifts: {
         Row: {
-          category_en: string
-          category_fr: string
+          category_id: string
           created_at: string
           description_en: string
           description_fr: string
@@ -296,9 +327,9 @@ export type Database = {
           title_en: string
           title_fr: string
         }
+        ComputedFields: never
         Insert: {
-          category_en?: string
-          category_fr?: string
+          category_id: string
           created_at?: string
           description_en?: string
           description_fr?: string
@@ -309,8 +340,7 @@ export type Database = {
           title_fr?: string
         }
         Update: {
-          category_en?: string
-          category_fr?: string
+          category_id?: string
           created_at?: string
           description_en?: string
           description_fr?: string
@@ -320,7 +350,15 @@ export type Database = {
           title_en?: string
           title_fr?: string
         }
-        Relationships: []
+        Relationships: [
+          {
+            foreignKeyName: "registry_gifts_category_id_fkey"
+            columns: ["category_id"]
+            isOneToOne: false
+            referencedRelation: "gift_categories"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       reservations: {
         Row: {
@@ -331,6 +369,7 @@ export type Database = {
           seats: number
           table_no: number
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -357,6 +396,7 @@ export type Database = {
           responded_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           attending: boolean
           days?: string
@@ -430,6 +470,7 @@ export type Database = {
           word_fr: string
           word_photo_path: string | null
         }
+        ComputedFields: never
         Insert: {
           bride?: string
           city?: string
@@ -519,6 +560,7 @@ export type Database = {
           seats: number
           table_no: number
         }
+        ComputedFields: never
         Insert: {
           seats: number
           table_no: number
@@ -537,6 +579,7 @@ export type Database = {
           id: string
           message: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           guest_id: string
@@ -595,6 +638,7 @@ export type Database = {
           table_no: number | null
           token: string | null
         }
+        ComputedFields: never
         Relationships: []
       }
     }
@@ -613,7 +657,7 @@ export type Database = {
         Returns: undefined
       }
       check_in: { Args: { p_code: string; p_event_id: string }; Returns: Json }
-      dashboard_stats: { Args: never; Returns: Json }
+      dashboard_stats: { Args: Record<PropertyKey, never>; Returns: Json }
       delete_own_wish: {
         Args: { p_token: string; p_wish_id: string }
         Returns: boolean
@@ -627,7 +671,7 @@ export type Database = {
         Args: { p_apply?: boolean; p_remove_missing?: boolean; p_rows: Json }
         Returns: Json
       }
-      is_admin: { Args: never; Returns: boolean }
+      is_admin: { Args: Record<PropertyKey, never>; Returns: boolean }
       mark_invite_sent: { Args: { p_guest_id: string }; Returns: undefined }
       move_guest: {
         Args: { p_guest_id: string; p_table: number }
@@ -640,7 +684,7 @@ export type Database = {
         Returns: undefined
       }
       restore_guest: { Args: { p_guest_id: string }; Returns: boolean }
-      seat_waiting: { Args: never; Returns: number }
+      seat_waiting: { Args: Record<PropertyKey, never>; Returns: number }
       set_language: {
         Args: { p_lang: string; p_token: string }
         Returns: undefined

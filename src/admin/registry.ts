@@ -12,8 +12,11 @@ import { removeMedia } from '../lib/upload'
 type GiftRow = Database['public']['Tables']['registry_gifts']['Row']
 export type GiftInput = Pick<
   GiftRow,
-  'title_en' | 'title_fr' | 'description_en' | 'description_fr' | 'category_en' | 'category_fr'
+  'title_en' | 'title_fr' | 'description_en' | 'description_fr' | 'category_id'
 >
+
+/** One shared category ("Kitchen" / "Cuisine"); every gift belongs to one. */
+export type GiftCategory = Database['public']['Tables']['gift_categories']['Row']
 
 export type Reservation = {
   guest_id: string
@@ -24,6 +27,58 @@ export type Reservation = {
 export type RegistryGift = GiftRow & { gift_reservations: Reservation[] }
 
 export const registryKey = ['admin', 'registry'] as const
+export const categoriesKey = ['admin', 'gift-categories'] as const
+
+/** The categories, in the order the guests' filter shows them. */
+export function useCategories() {
+  return useQuery({
+    queryKey: categoriesKey,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from('gift_categories')
+        .select('*')
+        .order('sort')
+        .order('created_at')
+      if (error) throw error
+      return data
+    },
+  })
+}
+
+/**
+ * Adds a category at the end of the list. If one with the same English name
+ * already exists (whatever the case), that one is returned instead.
+ */
+export function useAddCategory() {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: async ({
+      name_en,
+      name_fr,
+      existing,
+    }: {
+      name_en: string
+      name_fr: string
+      existing: GiftCategory[]
+    }): Promise<GiftCategory> => {
+      const same = existing.find((c) => sameName(c.name_en, name_en))
+      if (same) return same
+      const sort = existing.reduce((max, c) => Math.max(max, c.sort), 0) + 1
+      const { data } = check(
+        await supabase
+          .from('gift_categories')
+          .insert({ name_en: name_en.trim(), name_fr: name_fr.trim(), sort })
+          .select()
+          .single(),
+      )
+      return data as GiftCategory
+    },
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: categoriesKey }),
+  })
+}
+
+/** "Kitchen" and " kitchen" are the same category. */
+export const sameName = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase()
 
 export function useRegistry() {
   return useQuery({

@@ -91,6 +91,8 @@ export type RegistryGift = {
   description_fr: string
   category_en: string
   category_fr: string
+  /** The category's place in the filter. */
+  category_sort?: number
   photo_url: string | null
   /** How many guests reserved it (maybe including this one). Never who. */
   count: number

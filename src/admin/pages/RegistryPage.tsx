@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { Button } from '../../components/Button'
 import { useConfirm } from '../../components/Confirm'
 import { Dialog, DialogActions } from '../../components/Dialog'
-import { TextAreaField, TextField } from '../../components/Form'
+import { SelectField, TextAreaField, TextField } from '../../components/Form'
 import { Icon } from '../../components/Icon'
 import { IconButton } from '../../components/IconButton'
 import { Photo } from '../../components/Photo'
@@ -16,6 +16,9 @@ import { Pager } from '../components/Pager'
 import { paginate } from '../paging'
 import { studioErrorMessage } from '../queries'
 import {
+  sameName,
+  useAddCategory,
+  useCategories,
   useDeleteGift,
   useRemoveReservation,
   useRegistry,
@@ -43,19 +46,24 @@ export function RegistryPage() {
   const toast = useToast()
   const confirm = useConfirm()
   const registry = useRegistry()
+  const categories = useCategories().data ?? []
   const removeGift = useDeleteGift()
   const removeReservation = useRemoveReservation()
   const swap = useSwapGifts()
   const [page, setPage] = useState(1)
   const [resPage, setResPage] = useState(1)
   const [editing, setEditing] = useState<RegistryGift | 'new' | null>(null)
+  // The studio filter: '' = every category.
+  const [filter, setFilter] = useState('')
 
   const list = registry.data ?? []
+  const categoryName = (id: string) => categories.find((c) => c.id === id)?.name_en ?? ''
+  const shown = filter ? list.filter((g) => g.category_id === filter) : list
   // Every reservation, newest first, whichever gift it is for.
   const reservations = list
     .flatMap((gift) => gift.gift_reservations.map((res) => ({ gift, res })))
     .sort((a, b) => b.res.created_at.localeCompare(a.res.created_at))
-  const paged = paginate(list, page, GIFTS_PER_PAGE)
+  const paged = paginate(shown, page, GIFTS_PER_PAGE)
   const pagedRes = paginate(reservations, resPage, RESERVATIONS_PER_PAGE)
   // The gift being edited, kept up to date after saves (e.g. a new photo).
   const current =
@@ -133,6 +141,25 @@ export function RegistryPage() {
               {list.length === 1 ? '1 gift' : `${list.length} gifts`} ·{' '}
               {reservations.length === 1 ? '1 reservation' : `${reservations.length} reservations`}
             </h2>
+            {list.length > 0 && (
+              <SelectField
+                look="box"
+                label="Category"
+                className={styles.filter}
+                value={filter}
+                onChange={(v) => {
+                  setFilter(v)
+                  setPage(1)
+                }}
+                options={[
+                  { value: '', label: `All categories (${list.length})` },
+                  ...categories.map((c) => ({
+                    value: c.id,
+                    label: `${c.name_en} (${list.filter((g) => g.category_id === c.id).length})`,
+                  })),
+                ]}
+              />
+            )}
           </div>
           {list.length === 0 ? (
             <p className="muted">
@@ -140,6 +167,9 @@ export function RegistryPage() {
             </p>
           ) : (
             <ul className={styles.list}>
+              {paged.items.length === 0 && (
+                <li className="muted">No gifts in this category yet.</li>
+              )}
               {paged.items.map((gift) => {
                 const index = list.indexOf(gift)
                 const held = gift.gift_reservations
@@ -151,7 +181,7 @@ export function RegistryPage() {
                       label="No photo"
                     />
                     <div className={styles.info}>
-                      {gift.category_en && <p className={styles.category}>{gift.category_en}</p>}
+                      <p className={styles.category}>{categoryName(gift.category_id)}</p>
                       <p className={styles.title}>{gift.title_en}</p>
                       {held.length > 0 ? (
                         <>
@@ -180,22 +210,26 @@ export function RegistryPage() {
                       )}
                     </div>
                     <div className={styles.actions}>
-                      <IconButton
-                        icon="chevronLeft"
-                        size="sm"
-                        className={styles.up}
-                        label={`Move ${gift.title_en} up`}
-                        disabled={index === 0 || swap.isPending}
-                        onClick={() => move(index, -1)}
-                      />
-                      <IconButton
-                        icon="chevronRight"
-                        size="sm"
-                        className={styles.down}
-                        label={`Move ${gift.title_en} down`}
-                        disabled={index === list.length - 1 || swap.isPending}
-                        onClick={() => move(index, 1)}
-                      />
+                      {!filter && (
+                        <>
+                          <IconButton
+                            icon="chevronLeft"
+                            size="sm"
+                            className={styles.up}
+                            label={`Move ${gift.title_en} up`}
+                            disabled={index === 0 || swap.isPending}
+                            onClick={() => move(index, -1)}
+                          />
+                          <IconButton
+                            icon="chevronRight"
+                            size="sm"
+                            className={styles.down}
+                            label={`Move ${gift.title_en} down`}
+                            disabled={index === list.length - 1 || swap.isPending}
+                            onClick={() => move(index, 1)}
+                          />
+                        </>
+                      )}
                       <IconButton
                         icon="edit"
                         size="sm"
@@ -272,9 +306,11 @@ const EMPTY: GiftInput = {
   title_fr: '',
   description_en: '',
   description_fr: '',
-  category_en: '',
-  category_fr: '',
+  category_id: '',
 }
+
+/** The dropdown option that reveals the "new category" fields. */
+const NEW_CATEGORY = 'new'
 
 type CroppedPhoto = { blob: Blob; width: number; height: number; url: string }
 
@@ -293,6 +329,10 @@ function GiftDialog({
 }) {
   const toast = useToast()
   const save = useSaveGift()
+  const categories = useCategories()
+  const addCategory = useAddCategory()
+  const [newEn, setNewEn] = useState('')
+  const [newFr, setNewFr] = useState('')
   const fileRef = useRef<HTMLInputElement>(null)
   // The file being cropped, then the cropped photo waiting to be uploaded.
   const [cropping, setCropping] = useState<File | null>(null)
@@ -307,8 +347,7 @@ function GiftDialog({
           title_fr: gift.title_fr,
           description_en: gift.description_en,
           description_fr: gift.description_fr,
-          category_en: gift.category_en,
-          category_fr: gift.category_fr,
+          category_id: gift.category_id,
         }
       : EMPTY,
   )
@@ -339,6 +378,9 @@ function GiftDialog({
   async function submit(e: FormEvent) {
     e.preventDefault()
     if (!draft.title_en.trim()) return setError('Give the gift a name (in English at least).')
+    if (!draft.category_id) return setError('Please choose a category.')
+    if (draft.category_id === NEW_CATEGORY && !newEn.trim())
+      return setError('Give the new category a name (in English at least).')
     setError(null)
     const input = Object.fromEntries(
       Object.entries(draft).map(([k, v]) => [k, v.trim()]),
@@ -346,6 +388,16 @@ function GiftDialog({
     setSaving(true)
     let uploaded: string | null = null
     try {
+      if (input.category_id === NEW_CATEGORY) {
+        // Reuses an existing category with the same name (any case).
+        const added = await addCategory.mutateAsync({
+          name_en: newEn,
+          name_fr: newFr,
+          existing: categories.data ?? [],
+        })
+        input.category_id = added.id
+        setDraft((d) => ({ ...d, category_id: added.id }))
+      }
       if (photo) uploaded = (await uploadPhotoBlob('gifts', photo)).path
       const oldPath = gift?.photo_path ?? null
       const photoChanged = Boolean(photo) || photoRemoved
@@ -429,21 +481,46 @@ function GiftDialog({
             maxLength={400}
             {...field('description_fr')}
           />
-          <TextField
+          <SelectField
             look="box"
-            label="Category (English)"
-            placeholder="e.g. Kitchen"
-            hint="Gifts with the same category are grouped in a filter."
-            maxLength={40}
-            {...field('category_en')}
+            label="Category"
+            hint="Guests can filter the gift list by category."
+            value={draft.category_id}
+            onChange={(v) => setDraft((d) => ({ ...d, category_id: v }))}
+            options={[
+              { value: '', label: 'Choose a category' },
+              ...(categories.data ?? []).map((c) => ({
+                value: c.id,
+                label: c.name_fr ? `${c.name_en} · ${c.name_fr}` : c.name_en,
+              })),
+              { value: NEW_CATEGORY, label: '+ New category…' },
+            ]}
           />
-          <TextField
-            look="box"
-            label="Category (French, optional)"
-            placeholder="ex. Cuisine"
-            maxLength={40}
-            {...field('category_fr')}
-          />
+          {draft.category_id === NEW_CATEGORY ? (
+            <>
+              <TextField
+                look="box"
+                label="New category (English)"
+                placeholder="e.g. Garden"
+                maxLength={40}
+                value={newEn}
+                hint={
+                  (categories.data ?? []).some((c) => newEn.trim() && sameName(c.name_en, newEn))
+                    ? 'This category already exists; the gift will be added to it.'
+                    : undefined
+                }
+                onChange={(e) => setNewEn(e.target.value)}
+              />
+              <TextField
+                look="box"
+                label="New category (French, optional)"
+                placeholder="ex. Jardin"
+                maxLength={40}
+                value={newFr}
+                onChange={(e) => setNewFr(e.target.value)}
+              />
+            </>
+          ) : null}
         </div>
         {error && (
           <p className={studio.error} role="alert">

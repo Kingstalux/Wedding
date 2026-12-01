@@ -42,7 +42,15 @@ export function GiftListPage() {
   const gifts = registry.data ?? []
   const title = (g: RegistryGift) => pick(g.title_en, g.title_fr)
   const categoryOf = (g: RegistryGift) => pick(g.category_en, g.category_fr).trim()
-  const categories = [...new Set(gifts.map(categoryOf).filter(Boolean))]
+  // In the couple's category order, each one once.
+  const categories = [
+    ...new Set(
+      [...gifts]
+        .sort((a, b) => (a.category_sort ?? 0) - (b.category_sort ?? 0))
+        .map(categoryOf)
+        .filter(Boolean),
+    ),
+  ]
   const shown = category ? gifts.filter((g) => categoryOf(g) === category) : gifts
 
   async function act(gift: RegistryGift, reserve: boolean) {

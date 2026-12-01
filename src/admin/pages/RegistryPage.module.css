@@ -162,3 +162,8 @@
     justify-content: flex-end;
   }
 }
+
+/* "Category" filter in the gift list's heading */
+.filter {
+  min-width: 220px;
+}
